@@ -30,6 +30,8 @@ int snake2_keys[4] = {'i', 'j', 'k', 'l'};
 int snake3_keys[4] = {'t', 'f', 'g', 'h'};
 int snake4_keys[4] = {'z', 'x', 'c', 'v'};
 
+int auto_food_enabled = 0;  // 0 - выкл, 1 - вкл
+
 char *direction_names[4] = {"ВВЕРХ", "ВЛЕВО", "ВНИЗ", "ВПРАВО"};
 
 KeyPress key_queue[MAX_QUEUE];
@@ -97,6 +99,29 @@ int get_from_queue(KeyPress *kp) {
     return 0;
 }
 
+void spawn_random_food() {
+    int food_count = 0;
+
+    for (int y = 0; y < FIELD_HEIGHT; y++) {
+        for (int x = 0; x < FIELD_WIDTH; x++) {
+            if (game_field[y][x] == '+') {
+                food_count++;
+            }
+        }
+    }
+
+    while (food_count < 3) {
+        int x = rand() % FIELD_WIDTH;
+        int y = rand() % FIELD_HEIGHT;
+
+        if (game_field[y][x] == '.' &&
+            !(x == constructor_cursor_x && y == constructor_cursor_y)) {
+            game_field[y][x] = '+';
+            food_count++;
+        }
+    }
+}
+
 void collect_game_key_presses() {
     while (_kbhit()) {
         int key = _getch();
@@ -154,7 +179,7 @@ void collect_constructor_key_presses() {
         else if (key == 'a') add_to_queue('a', 0);
         else if (key == 's') add_to_queue('s', 0);
         else if (key == 'd') add_to_queue('d', 0);
-        else if (key == '5') add_to_queue('5', 0);
+        else if (key == '5' && !auto_food_enabled) add_to_queue('5', 0);
         else if (key >= '1' && key <= '4') add_to_queue(key, 0);
     }
 }
@@ -335,10 +360,18 @@ void draw_constructor() {
     printf("Управление:\n");
     printf("WASD     - движение курсора\n");
     printf("Пробел   - поставить/убрать стену (#)\n");
-    printf("1-4      - поставить/убрать змей (1–4)\n");
-    printf("5        - поставить/убрать еду (+)\n");
+    printf("1-4      - поставить/убрать гадюк (1–4)\n");
+
+    if (auto_food_enabled) {
+        printf("Автоматическая еда: ВКЛ\n");
+        printf("(еда генерируется автоматически в игре)\n");
+    } else {
+        printf("5        - поставить/убрать еду (+)\n");
+        printf("Автоматическая еда: ВЫКЛ\n");
+    }
+
     printf("ESC      - выход в меню и сохранение\n\n");
-    printf("Стены: '#' | Пусто: '.' | Еда: '+' | Змейки: '1'-'4'\n");
+    printf("Стены: '#' | Пусто: '.' | Еда: '+' | Гадюки: '1'-'4'\n");
 }
 
 void constructor() {
@@ -385,6 +418,9 @@ void constructor() {
                 }
 
                 if (kp.key == '5') {
+                    if (auto_food_enabled) {
+                        continue;
+                    }
                     char *cell = &constructor_field[constructor_cursor_y][constructor_cursor_x];
                     if (*cell >= '1' && *cell <= '4') continue;
                     *cell = (*cell == '+') ? '.' : '+';
@@ -452,8 +488,8 @@ int move_snake(Segment snake[], int length, char direction, int snake_id) {
 
     for (int s = 1; s <= 4; s++) {
         if (s == snake_id) continue;
-        Segment *other_snake;
-        int other_length;
+        Segment *other_snake = 0;
+        int other_length = 0;
         switch (s) {
             case 1: other_snake = snake1; other_length = snake1_length; break;
             case 2: other_snake = snake2; other_length = snake2_length; break;
@@ -528,10 +564,6 @@ void init_default_level() {
     int wall_y = FIELD_HEIGHT / 2;
     constructor_field[wall_y][wall_x] = '#';
 
-    int food_x = FIELD_WIDTH * 2 / 3;
-    int food_y = FIELD_HEIGHT / 2;
-    constructor_field[food_y][food_x] = '+';
-
     int snake_x = FIELD_WIDTH / 2;
     int snake_y = FIELD_HEIGHT / 2;
     constructor_field[snake_y][snake_x] = '1';
@@ -543,7 +575,7 @@ void init_default_level() {
 
 void draw_game_field() {
     system("cls");
-    printf("           ЗМЕЙКА - 4 ИГРОКА      \n");
+    printf("           гадюка скобочка)     \n");
     printf("             Поле: %2d x %-2d           \n", FIELD_WIDTH, FIELD_HEIGHT);
     printf("====================================\n\n");
 
@@ -619,22 +651,21 @@ void draw_game_field() {
 
     printf("+");
     for (int i = 0; i < FIELD_WIDTH * 2; i++) printf("-");
-    printf("+\n\n");
+    printf("+\n");
 
-    printf("Статус змеек:\n");
-    printf("Змейка 1 (%c%c%c%c): %s, длина: %d\n",
+    printf("Гадюка 1 (%c%c%c%c): %s, длина: %d\n",
            snake1_keys[0], snake1_keys[1], snake1_keys[2], snake1_keys[3],
-           snake1_alive ? "ЖИВА" : "МЕРТВА", snake1_length);
-    printf("Змейка 2 (%c%c%c%c): %s, длина: %d\n",
+           snake1_alive ? "жива" : "мертва", snake1_length);
+    printf("Гадюка 2 (%c%c%c%c): %s, длина: %d\n",
            snake2_keys[0], snake2_keys[1], snake2_keys[2], snake2_keys[3],
-           snake2_alive ? "ЖИВА" : "МЕРТВА", snake2_length);
-    printf("Змейка 3 (%c%c%c%c): %s, длина: %d\n",
+           snake2_alive ? "жива" : "меотва", snake2_length);
+    printf("Гадюка 3 (%c%c%c%c): %s, длина: %d\n",
            snake3_keys[0], snake3_keys[1], snake3_keys[2], snake3_keys[3],
-           snake3_alive ? "ЖИВА" : "МЕРТВА", snake3_length);
-    printf("Змейка 4 (%c%c%c%c): %s, длина: %d\n",
+           snake3_alive ? "жива" : "мертва", snake3_length);
+    printf("Гадюка 4 (%c%c%c%c): %s, длина: %d\n",
            snake4_keys[0], snake4_keys[1], snake4_keys[2], snake4_keys[3],
-           snake4_alive ? "ЖИВА" : "МЕРТВА", snake4_length);
-    printf("ESC - выход в меню\n");
+           snake4_alive ? "жива" : "мервта", snake4_length);
+    printf("ESC - выход в главное меню\n\n");
 }
 
 void reset_snakes() {
@@ -700,6 +731,10 @@ void play_game() {
         for (int x = 0; x < FIELD_WIDTH; x++) {
             game_field[y][x] = constructor_field[y][x];
         }
+    }
+
+    if (auto_food_enabled) {
+        spawn_random_food();
     }
 
     snake1_alive = (saved_snake1_length > 0);
@@ -856,33 +891,39 @@ void play_game() {
                 }
             }
 
-            draw_game_field();
-
-            int food_left = 0;
-            for (int y = 0; y < FIELD_HEIGHT; y++) {
-                for (int x = 0; x < FIELD_WIDTH; x++) {
-                    if (game_field[y][x] == '+') {
-                        food_left = 1;
-                        food_exists_ever = 1;
-                        break;
-                    }
-                }
-                if (food_left) break;
+            if (auto_food_enabled) {
+                spawn_random_food();
             }
 
-            if (food_exists_ever && !food_left) {
-                draw_game_field();
-                printf("\n=== Победа! Все еды съедены. ===\nНажмите любую клавишу, чтобы выйти в меню...");
-                _getch();
-                saved_snake1_length = saved_snake2_length = saved_snake3_length = saved_snake4_length = 0;
-                return;
+            draw_game_field();
+
+            if (!auto_food_enabled) {
+                int food_left = 0;
+                for (int y = 0; y < FIELD_HEIGHT; y++) {
+                    for (int x = 0; x < FIELD_WIDTH; x++) {
+                        if (game_field[y][x] == '+') {
+                            food_left = 1;
+                            food_exists_ever = 1;
+                            break;
+                        }
+                    }
+                    if (food_left) break;
+                }
+
+                if (food_exists_ever && !food_left) {
+                    draw_game_field();
+                    printf("\nWinner, winner Chicken dinner. Все еды съедены :3 \nнажмите любую кнопошку, чтобы выйти в меню...");
+                    _getch();
+                    saved_snake1_length = saved_snake2_length = saved_snake3_length = saved_snake4_length = 0;
+                    return;
+                }
             }
 
             int alive = snake1_alive + snake2_alive + snake3_alive + snake4_alive;
 
             if (alive == 0) {
                 draw_game_field();
-                printf("\nВсе змейки погибли!\nНажмите любую клавишу чтобы продолжить, ESC — в меню...");
+                printf("\nВсе гадюки померли T^T\nнажмите любую кнопошку чтобы начать сначала, ESC — в меню...");
                 int ch = _getch();
                 if (ch == 27) {
                     saved_snake1_length = saved_snake2_length = saved_snake3_length = saved_snake4_length = 0;
@@ -892,11 +933,14 @@ void play_game() {
                 snake1[0].x = FIELD_WIDTH / 2;
                 snake1[0].y = FIELD_HEIGHT / 2;
                 direction1 = direction2 = direction3 = direction4 = 0;
+                if (auto_food_enabled) {
+                    spawn_random_food();
+                }
                 draw_game_field();
             }
         }
 
-        Sleep(25);
+        // Sleep(25);
     }
 }
 
@@ -904,7 +948,7 @@ int input_number() {
     int number = 0;
     char ch;
 
-    printf("Введите значение от 3 до 20: ");
+    printf("Введите число от 3 до 20: ");
 
     while (1) {
         ch = _getch();
@@ -934,7 +978,7 @@ int input_number() {
 void print_menu(int selected) {
     system("cls");
     printf("====================================\n");
-    printf("          4 ЗМЕЙКИ - ИГРА         \n");
+    printf("          гадюки скобочка)      \n");
     printf("====================================\n\n");
 
     char *operations[] = {
@@ -950,47 +994,47 @@ void print_menu(int selected) {
         printf("%s\n", operations[i]);
     }
 
-    printf("\nИспользуйте стрелки ВВЕРХ/ВНИЗ для выбора, ENTER для подтверждения\n");
-    printf("ESC - выход из программы\n");
+    printf("\nИспользуйте стрелки ВВЕРХ или ВНИЗ для выбора, ENTER для подтверждения\n");
+    printf("ESC - выход из игры :( \n");
 }
 
 void set_value_m(int *m) {
     system("cls");
-    printf("Установите значения ширины поля\n\n");
+    printf("Установите ширину поля\n\n");
     int new_value = input_number();
     if (new_value >= 3 && new_value <= 20) {
         *m = new_value;
-        printf("\nШирина установлена: %d\n", *m);
+        printf("\nШирина поля установлена: %d\n", *m);
     }
-    printf("\nНажмите любую клавишу...");
+    printf("\nНажмите любую кнопошку для продолжения...");
     _getch();
 }
 
 void set_value_n(int *n) {
     system("cls");
-    printf("Установите значения высоты поля\n\n");
+    printf("Установите высоту поля\n\n");
     int new_value = input_number();
     if (new_value >= 3 && new_value <= 20) {
         *n = new_value;
-        printf("\nВысота установлена: %d\n", *n);
+        printf("\nВысота поля установлена: %d\n", *n);
     }
-    printf("\nНажмите любую клавишу...");
+    printf("\nНажмите любую кнопошку для продолжения...");
     _getch();
 }
 
 void setup_control_keys(int snake_num) {
     system("cls");
-    printf("НАСТРОЙКА УПРАВЛЕНИЯ ДЛЯ ЗМЕЙКИ %d\n\n", snake_num);
-    printf("Нажмите клавиши для управления (кроме ESC, ENTER, стрелок, NumPad, F1-F12)\n\n");
+    printf("НАСТРОЙКА УПРАВЛЕНИЯ ДЛЯ ГАДЮК %d\n\n", snake_num);
+    printf("Нажимайте кнопошки которыми хотите управлять гадюкой (кроме функциональных кнопочек: ENTER, СТРЕЛКИ, ЦИФРЫ, ESC)\n\n");
 
     int *current_keys;
     char *snake_name;
 
     switch(snake_num) {
-        case 1: current_keys = snake1_keys; snake_name = "Змейка 1"; break;
-        case 2: current_keys = snake2_keys; snake_name = "Змейка 2"; break;
-        case 3: current_keys = snake3_keys; snake_name = "Змейка 3"; break;
-        case 4: current_keys = snake4_keys; snake_name = "Змейка 4"; break;
+        case 1: current_keys = snake1_keys; snake_name = "Гадюка 1"; break;
+        case 2: current_keys = snake2_keys; snake_name = "Гадюка 2"; break;
+        case 3: current_keys = snake3_keys; snake_name = "Гадюка 3"; break;
+        case 4: current_keys = snake4_keys; snake_name = "Гадюка 4"; break;
     }
 
     printf("Текущие настройки для %s:\n", snake_name);
@@ -1003,7 +1047,7 @@ void setup_control_keys(int snake_num) {
     int keys_set = 0;
 
     while (keys_set < 4) {
-        printf("Нажмите клавишу для %s: ", direction_names[keys_set]);
+        printf("нажмите кнопочку для %s: ", direction_names[keys_set]);
 
         int key = _getch();
 
@@ -1012,7 +1056,7 @@ void setup_control_keys(int snake_num) {
             (key >= 37 && key <= 40) ||
             (key >= 96 && key <= 105) ||
             (key >= '1' && key <= '5')) {
-            printf(" [ЗАПРЕЩЕННАЯ КЛАВИША!]\n");
+            printf(" [запрещенная кнопочка!]\n");
             continue;
         }
 
@@ -1025,7 +1069,7 @@ void setup_control_keys(int snake_num) {
         }
 
         if (duplicate) {
-            printf(" [КЛАВИША УЖЕ ИСПОЛЬЗУЕТСЯ!]\n");
+            printf(" [кнопочка уже используется!]\n");
             continue;
         }
 
@@ -1034,7 +1078,7 @@ void setup_control_keys(int snake_num) {
         }
 
         new_keys[keys_set] = key;
-        printf(" [УСТАНОВЛЕНО: %c]\n", key);
+        printf(" [установлено: %c]\n", key);
         keys_set++;
     }
 
@@ -1042,7 +1086,7 @@ void setup_control_keys(int snake_num) {
         current_keys[i] = new_keys[i];
     }
 
-    printf("\nНастройки сохранены! Нажмите любую клавишу...");
+    printf("\nнастройки сохранены! жмите любую кнопошку для продолжения...");
     _getch();
 }
 
@@ -1054,31 +1098,35 @@ void settings() {
         printf("НАСТРОЙКИ\n\n");
         printf("Текущий размер поля: %d x %d\n\n", FIELD_WIDTH, FIELD_HEIGHT);
 
-        char *settings[] = {
-            "1. Ширина поля",
-            "2. Высота поля",
-            "3. Управление змейкой 1",
-            "4. Управление змейкой 2",
-            "5. Управление змейкой 3",
-            "6. Управление змейкой 4",
-            "7. Главное меню",
-        };
+        char settings[8][50];
+        strcpy(settings[0], "1. Ширина поля");
+        strcpy(settings[1], "2. Высота поля");
+        strcpy(settings[2], "3. Управление гадюкой 1");
+        strcpy(settings[3], "4. Управление гадюкой 2");
+        strcpy(settings[4], "5. Управление гадюкой 3");
+        strcpy(settings[5], "6. Управление гадюкой 4");
+        if (auto_food_enabled) {
+            strcpy(settings[6], "7. Автоматическая еда: ВКЛ");
+        } else {
+            strcpy(settings[6], "7. Автоматическая еда: ВЫКЛ");
+        }
+        strcpy(settings[7], "8. Главное меню");
 
-        for (int i = 0; i < 7; i++) {
+        for (int i = 0; i < 8; i++) {
             if (i == settings_choice - 1) printf("--> ");
             else printf("    ");
             printf("%s\n", settings[i]);
         }
 
-        printf("\nИспользуйте стрелки ВВЕРХ/ВНИЗ для выбора, ENTER для подтверждения\n");
+        printf("\nИспользуйте стрелки ВВЕРХ или ВНИЗ для выбора, ENTER для подтверждения\n");
 
         int key = _getch();
         if (key == 27) return;
-        else if (key == 0 || key == 224) {
+        if (key == 0 || key == 224) {
             key = _getch();
             switch (key) {
                 case 72: if (settings_choice > 1) settings_choice--; break;
-                case 80: if (settings_choice < 7) settings_choice++; break;
+                case 80: if (settings_choice < 8) settings_choice++; break;
             }
         } else if (key == 13) {
             switch (settings_choice) {
@@ -1088,9 +1136,10 @@ void settings() {
                 case 4: setup_control_keys(2); break;
                 case 5: setup_control_keys(3); break;
                 case 6: setup_control_keys(4); break;
-                case 7: return;
+                case 7: auto_food_enabled = !auto_food_enabled; break;
+                case 8: return;
             }
-        } else if (key >= '1' && key <= '7') {
+        } else if (key >= '1' && key <= '8') {
             settings_choice = key - '0';
             switch (settings_choice) {
                 case 1: set_value_m(&FIELD_WIDTH); break;
@@ -1099,7 +1148,8 @@ void settings() {
                 case 4: setup_control_keys(2); break;
                 case 5: setup_control_keys(3); break;
                 case 6: setup_control_keys(4); break;
-                case 7: return;
+                case 7: auto_food_enabled = !auto_food_enabled; break;
+                case 8: return;
             }
         }
     }
@@ -1112,7 +1162,6 @@ int main() {
         }
     }
 
-
     int choice = 1;
 
     while (1) {
@@ -1122,7 +1171,7 @@ int main() {
 
         if (key == 27) {
             system("cls");
-            printf("\nВыход из программы...\n");
+            printf("\nВыход из игры ( ...\n");
             return 0;
         } else if (key == 0 || key == 224) {
             key = _getch();
@@ -1135,7 +1184,7 @@ int main() {
                 case 1: play_game(); break;
                 case 2: settings(); break;
                 case 3: constructor(); break;
-                case 4: system("cls"); printf("\nВыход из программы...\n"); return 0;
+                case 4: system("cls"); return 0;
             }
         } else if (key >= '1' && key <= '4') {
             choice = key - '0';
@@ -1143,7 +1192,7 @@ int main() {
                 case 1: play_game(); break;
                 case 2: settings(); break;
                 case 3: constructor(); break;
-                case 4: system("cls"); printf("\nВыход из программы...\n"); return 0;
+                case 4: system("cls"); return 0;
             }
         }
     }
